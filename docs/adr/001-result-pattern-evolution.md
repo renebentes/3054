@@ -31,7 +31,19 @@ Optamos por **eliminar completamente a herança entre `Result` e `Result<TValue>
 
 ---
 
-## 3. Visão de Futuro (Estágio 3 — Migração para C# 15 / .NET 11)
+## 3. Alternativas Consideradas
+
+### Por que não usar apenas `record` (`record class`)?
+
+Embora `sealed record` ofereça igualdade estrutural e sintaxe concisa, ele foi descartado em favor de `readonly record struct` pelos seguintes motivos:
+
+- **Segurança contra Nulidade:** Por ser um tipo de referência, um `record class` pode assumir o valor `null` em retornos de _mocks_ ou fronteiras externas, exigindo validações defensivas contra `NullReferenceException`. Um `struct` nunca é nulo.
+- **Alocação na Heap (GC Pressure):** Resultados são envelopes efêmeros criados a cada operação de domínio ou caso de uso. Instanciar objetos na _heap_ para cada retorno de sucesso gera pressão desnecessária no _Garbage Collector_, enquanto a _struct_ opera na _stack_ com custo zero.
+- **Ausência de Herança:** A principal vantagem de um `record class` sobre um `record struct` é o suporte a hierarquias de herança. Como a herança entre resultados foi eliminada por violar o LSP, o `readonly record struct` oferece a mesma igualdade por valor sem o custo de alocação.
+
+---
+
+## 4. Visão de Futuro (Estágio 3 — Migração para C# 15 / .NET 11)
 
 Com o lançamento do **C# 15 / .NET 11**, a linguagem introduziu suporte nativo a **Union Types** (`union` / `[Union]` + `IUnion`) com verificação de exaustividade (_exhaustive pattern matching_) em tempo de compilação.
 
@@ -43,11 +55,11 @@ O design atual (`Estágio 2`) prepara o terreno diretamente para essa evolução
 
 ---
 
-## 4. Consequências
+## 5. Consequências
 
 ### Positivas
 
-- **Segurança de Tipos:** Impossibilidade de _upcasting_ acidental ou conversão silenciosa de sucesso sem valor para `Result<TValue>`.
+- **Segurança de Tipos e Nulidade:** Impossibilidade de _upcasting_ acidental, de retorno `null` ou de conversão silenciosa de sucesso sem valor para `Result<TValue>`.
 - **Performance:** Redução de pressão no _Garbage Collector_ nos fluxos de domínio e aplicação.
 - **Igualdade por Valor:** Suporte nativo a comparação estrutural (`==` e `Equals`), simplificando asserções em testes unitários.
 - **Caminho de Migração Limpo:** A assinatura pública dos _Handlers_ (`IRequestHandler<TRequest, Result<TValue>>`) permanece inalterada entre o Estágio 2 e o Estágio 3.
