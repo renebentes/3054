@@ -23,9 +23,6 @@ public class UpdateCategoryHandlerTests
 
         // Assert
         result
-            .ShouldNotBeNull();
-
-        result
             .IsSuccess
             .ShouldBeFalse();
 
@@ -47,9 +44,6 @@ public class UpdateCategoryHandlerTests
         var result = await handler.HandleAsync(request, cancellationToken);
 
         // Assert
-        result
-            .ShouldNotBeNull();
-
         result
             .IsSuccess
             .ShouldBeFalse();
@@ -87,8 +81,6 @@ public class UpdateCategoryHandlerTests
         var result = await handler.HandleAsync(request, cancellationToken);
 
         // Assert
-        result.ShouldNotBeNull();
-
         result
             .IsSuccess
             .ShouldBeTrue();

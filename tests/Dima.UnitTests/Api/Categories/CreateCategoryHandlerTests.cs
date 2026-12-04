@@ -27,9 +27,6 @@ public sealed class CreateCategoryHandlerTests
 
         // Assert
         result
-            .ShouldNotBeNull();
-
-        result
             .IsSuccess
             .ShouldBeTrue();
 
@@ -110,9 +107,6 @@ public sealed class CreateCategoryHandlerTests
 
         // Assert
         result
-            .ShouldNotBeNull();
-
-        result
             .IsSuccess
             .ShouldBeFalse();
 
@@ -143,9 +137,6 @@ public sealed class CreateCategoryHandlerTests
             cancellationToken);
 
         // Assert
-        result
-            .ShouldNotBeNull();
-
         result
             .IsSuccess
             .ShouldBeFalse();

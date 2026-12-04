@@ -10,7 +10,7 @@ namespace Dima.Api.Categories.CreateCategory;
 /// This handler validates the incoming <see cref="CreateCategoryRequest"/>, creates a new <see cref="Category"/> entity,
 /// persists it to the database using the provided <see cref="DimaDbContext"/>, and returns the ID of the created category.
 /// </remarks>
-internal sealed class CreateCategoryHandler(
+public sealed class CreateCategoryHandler(
     DimaDbContext context,
     IValidator<CreateCategoryRequest> validator)
     : ICreateCategoryHandler
@@ -47,10 +47,10 @@ internal sealed class CreateCategoryHandler(
         var category = new Category(title);
         category.ChangeDescription(description);
 
-        await context.Categories.AddAsync(category, cancellationToken);
+        context.Categories.Add(category);
         _ = await context
             .SaveChangesAsync(cancellationToken);
 
-        return Result<long>.Created(category.Id);
+        return Result.Created(category.Id);
     }
 }
