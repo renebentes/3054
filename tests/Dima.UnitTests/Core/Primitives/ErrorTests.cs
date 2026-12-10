@@ -1,20 +1,7 @@
 namespace Dima.UnitTests.Core.Primitives;
 
-public class ErrorTests
+public sealed class ErrorTests
 {
-    [Fact]
-    public void ImplicitConversion_ReturnsErrorCode()
-    {
-        // Arrange
-        var error = new Error("Error.Test", "Error description");
-
-        // Act
-        string code = error;
-
-        // Assert
-        code.ShouldBe(error.Code);
-    }
-
     [Fact]
     public void ToString_ReturnsErrorMessage()
     {

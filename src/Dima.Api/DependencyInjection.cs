@@ -1,5 +1,6 @@
 using Dima.Api.Categories.CreateCategory;
 using Dima.Api.Categories.UpdateCategory;
+using Dima.Api.Infrastructure.HTTP;
 using Dima.Core.Categories.CreateCategory;
 using Dima.Core.Categories.UpdateCategory;
 using Scalar.AspNetCore;
@@ -19,7 +20,7 @@ internal static class DependencyInjection
     internal static IServiceCollection AddApi(this IServiceCollection services)
     {
         services
-            .AddProblemDetails()
+            .AddCustomProblemDetails()
             .AddDocumentation()
             .AddHandlers();
 
@@ -60,10 +61,32 @@ internal static class DependencyInjection
     /// <returns>The updated <see cref="WebApplication"/> with the registered endpoints.</returns>
     internal static IApplicationBuilder MapDocumentation(this WebApplication app)
     {
+        app
+            .UseExceptionHandler()
+            .UseStatusCodePages();
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseDeveloperExceptionPage();
+        }
+
         app.MapOpenApi();
 
         app.MapScalarApiReference();
 
         return app;
+    }
+
+    private static IServiceCollection AddCustomProblemDetails(this IServiceCollection services)
+    {
+        services
+            .AddProblemDetails(options
+                => options
+                    .CustomizeProblemDetails = context
+                        => context
+                            .ProblemDetails
+                            .EnrichWithContext(context.HttpContext));
+
+        return services;
     }
 }

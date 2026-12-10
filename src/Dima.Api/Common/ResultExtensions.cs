@@ -1,90 +1,164 @@
-using System.Text;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Dima.Api.Common;
 
 /// <summary>
-/// Provides extension methods for <see cref="Result"/> objects/>.
+/// Provides extension members for converting <see cref="Result"/> and
+/// <see cref="Result{TValue}"/> instances into ASP.NET Core HTTP results, and for formatting
+/// <see cref="Error"/> collections as validation or problem details.
 /// </summary>
-internal static class ResultExtensions
+/// <remarks>
+/// Invalid results are represented as 400 validation responses, not-found results as 404
+/// problem responses, failure results as 422 problem responses, and unsupported statuses as
+/// 500 problem responses.
+/// </remarks>
+public static class ResultExtensions
 {
-    /// <summary>s
-    /// Converts a <see cref="Result"/> to an <see cref="IResult"/> based on its status.
-    /// </summary>
-    /// <param name="result">The <see cref="Result"/> to convert.</param>
-    /// <returns>An <see cref="IResult"/> representing the HTTP response.</returns>
-    internal static IResult ToResult(this Result result, string route = "")
+    extension(IReadOnlyList<Error> errors)
     {
-        return result.Status switch
+        /// <summary>
+        /// Converts a collection of <see cref="Error"/> instances into a dictionary compatible
+        /// with <see cref="TypedResults.ValidationProblem"/>.
+        /// </summary>
+        /// <returns>An <see cref="IDictionary{TKey, TValue}"/> mapping error codes to their
+        /// corresponding messages.</returns>
+        public IDictionary<string, string[]> ToValidationDictionary()
         {
-            ResultStatus.Ok => Results.Ok(),
-            ResultStatus.Created => Results.Created($"{route}", result.Value),
-            ResultStatus.NoContent => Results.NoContent(),
-            ResultStatus.Invalid => Results.BadRequest(result.GenerateProblem),
-            ResultStatus.NotFound => Results.NotFound(result.GenerateProblem),
-            ResultStatus.Failure => Results.UnprocessableEntity(result.GenerateProblem),
-            _ => Results.StatusCode(StatusCodes.Status500InternalServerError)
-        };
-    }
+            return errors
+                .GroupBy(e => e.Code)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group
+                    .Select(e => e.Message)
+                    .ToArray());
+        }
 
-    /// <summary>
-    /// Converts a failed <see cref="Result"/> instance into an HTTP problem response.
-    /// </summary>
-    /// <remarks>This method generates an HTTP problem response based on the failure details of the provided
-    /// <see cref="Result"/>. The response includes a status code, a title, a type URI, and detailed error information
-    /// derived from the  <paramref name="result"/>. The status code and other metadata are determined by the <see
-    /// cref="ResultStatus"/>  of the <paramref name="result"/>.</remarks>
-    /// <param name="result">The <see cref="Result"/> instance to convert. Must represent a failure.</param>
-    /// <returns>An <see cref="IResult"/> representing an HTTP problem response with details about the failure.</returns>
-    /// <exception cref="InvalidOperationException">Thrown if the <paramref name="result"/> represents a successful operation.</exception>
-    private static IResult GenerateProblem(this Result result)
-    {
-        return result.IsSuccess
-            ? throw new InvalidOperationException("Result is successful, cannot convert to problem.")
-            : Results.Problem(
-            detail: GetDetails(result.Errors),
-            statusCode: GetStatusCode(result.Status),
-            title: GetTitle(result.Status),
-            type: GetType(result.Status));
-
-
-        static string GetTitle(ResultStatus status)
-            => status switch
-            {
-                ResultStatus.Invalid => "Invalid Request",
-                ResultStatus.NotFound => "Resource Not Found",
-                ResultStatus.Failure => "Operation Failed",
-                _ => "Unknown Error"
-            };
-
-        static int GetStatusCode(ResultStatus status)
-            => status switch
-            {
-                ResultStatus.Invalid => StatusCodes.Status400BadRequest,
-                ResultStatus.NotFound => StatusCodes.Status404NotFound,
-                ResultStatus.Failure => StatusCodes.Status422UnprocessableEntity,
-                _ => StatusCodes.Status500InternalServerError
-            };
-
-        static string GetType(ResultStatus status)
-            => status switch
-            {
-                ResultStatus.Invalid => "https://tools.ietf.org/html/rfc7231#section-6.5.1",
-                ResultStatus.NotFound => "https://tools.ietf.org/html/rfc7231#section-6.5.4",
-                ResultStatus.Failure => "https://tools.ietf.org/html/rfc4918#section-11.2",
-                _ => "https://tools.ietf.org/html/rfc7231#section-6.6.1"
-            };
-
-        static string GetDetails(IEnumerable<Error> errors)
+        /// <summary>
+        /// Creates problem details for the specified HTTP status code from this collection of errors.
+        /// </summary>
+        /// <param name="statusCode">The HTTP status code to include in the problem details.</param>
+        /// <returns>
+        /// A <see cref="ProblemDetails"/> instance whose detail is the sole error message when
+        /// there is exactly one error, or a generic message when there are multiple errors.
+        /// The original errors are included in the <c>errors</c> extension.
+        /// </returns>
+        private ProblemDetails ToProblemDetails(int statusCode)
         {
-            var details = new StringBuilder("Next error(s) occurred:");
-            foreach (var error in errors)
+            string detail = errors.Count == 1
+                ? errors[0].Message
+                : "One or more errors occurred while processing the request.";
+
+            ProblemDetails problem = new()
             {
-                details
-                    .Append("- ")
-                    .AppendLine(error.ToString());
+                Detail = detail,
+                Status = statusCode
+            };
+
+            if (errors.Count > 0)
+            {
+                problem.Extensions.TryAdd("errors", errors);
             }
 
-            return details.ToString();
+            return problem;
         }
+    }
+
+    extension<TValue>(Result<TValue> result)
+    {
+        /// <summary>
+        /// Converts a <see cref="Result{TValue}"/> from a creation operation into an
+        /// HTTP <see cref="Results{TResult1, TResult2, TResult3}"/>.
+        /// </summary>
+        /// <typeparam name="TValue">The type of the created resource.</typeparam>
+        /// <param name="createdUriFactory">A factory function that generates the URI
+        /// for the newly created resource using its value.</param>
+        /// <returns>
+        /// A <see cref="Created{TValue}"/> (201) if successful,
+        /// a <see cref="ValidationProblem"/> (400) if validation failed,
+        /// or a <see cref="ProblemHttpResult"/> (500) for any other result status.
+        /// </returns>
+        public Results<Created<TValue>, ValidationProblem, ProblemHttpResult> ToCreatedResult(
+            Func<TValue, string> createdUriFactory)
+            => result.Status switch
+            {
+                ErrorType.Created => TypedResults.Created(createdUriFactory(result.Value), result.Value),
+                ErrorType.Invalid => TypedResults.ValidationProblem(result.Errors.ToValidationDictionary()),
+                _ => result.ToInternalServerErrorResult()
+            };
+
+        /// <summary>
+        /// Converts a <see cref="Result{TValue}"/> from a query operation into an HTTP <see cref="Results{TResult1, TResult2, TResult3, TResult4}"/>.
+        /// </summary>
+        /// <typeparam name="TValue">The type of the queried resource.</typeparam>
+        /// <returns>
+        /// An <see cref="Ok{TValue}"/> (200) if successful,
+        /// a <see cref="NotFound{ProblemDetails}"/> (404) if the resource was not found,
+        /// a <see cref="ValidationProblem"/> (400) if request parameters were invalid,
+        /// or a <see cref="ProblemHttpResult"/> (500) for any other result status.
+        /// </returns>
+        public Results<Ok<TValue>, NotFound<Error>, ValidationProblem, ProblemHttpResult> ToOkResult()
+            => result.Status switch
+            {
+                ErrorType.Ok => TypedResults.Ok(result.Value),
+                ErrorType.NotFound => TypedResults.NotFound(result.Errors[0]),
+                ErrorType.Invalid => TypedResults.ValidationProblem(result.Errors.ToValidationDictionary()),
+                _ => result.ToInternalServerErrorResult()
+            };
+    }
+
+    extension(Result result)
+    {
+        /// <summary>
+        /// Converts a non-generic <see cref="Result"/> from an update or delete operation into an HTTP
+        /// <see cref="Results{TResult1, TResult2, TResult3, TResult4}"/>.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="NoContent"/> (204) if successful,
+        /// a <see cref="NotFound{Error}"/> (404) if the target was not found,
+        /// a <see cref="ValidationProblem"/> (400) if validation failed,
+        /// or a <see cref="ProblemHttpResult"/> (500) for any other result status.
+        /// </returns>
+        public Results<NoContent, NotFound<Error>, ValidationProblem, ProblemHttpResult> ToNoContentResult()
+            => result.Status switch
+            {
+                ErrorType.NoContent => TypedResults.NoContent(),
+                ErrorType.NotFound => TypedResults.NotFound(result.Errors[0]),
+                ErrorType.Invalid => TypedResults.ValidationProblem(result.Errors.ToValidationDictionary()),
+                _ => result.ToInternalServerErrorResult()
+            };
+    }
+
+    extension(Core.Primitives.Results.IResult result)
+    {
+        /// <summary>
+        /// Converts this result into an HTTP 404 not-found response.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="NotFound{ProblemDetails}"/> containing the result errors as problem details.
+        /// </returns>
+        public NotFound<ProblemDetails> ToNotFoundResult()
+            => TypedResults.NotFound(
+                result.Errors.ToProblemDetails(StatusCodes.Status404NotFound));
+
+        /// <summary>
+        /// Converts this result into an HTTP 422 unprocessable-entity response.
+        /// </summary>
+        /// <returns>
+        /// An <see cref="UnprocessableEntity{ProblemDetails}"/> containing the result errors as problem details.
+        /// </returns>
+        public UnprocessableEntity<ProblemDetails> ToUnprocessableEntityResult()
+            => TypedResults.UnprocessableEntity(
+                result.Errors.ToProblemDetails(StatusCodes.Status422UnprocessableEntity));
+
+        /// <summary>
+        /// Converts this result into an HTTP 500 internal-server-error response.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="ProblemHttpResult"/> containing the result errors as problem details.
+        /// </returns>
+        public ProblemHttpResult ToInternalServerErrorResult()
+            => TypedResults.Problem(
+                result.Errors.ToProblemDetails(StatusCodes.Status500InternalServerError));
     }
 }

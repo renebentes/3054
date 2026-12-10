@@ -27,15 +27,12 @@ public sealed class CreateCategoryHandlerTests
 
         // Assert
         result
-            .ShouldNotBeNull();
-
-        result
             .IsSuccess
             .ShouldBeTrue();
 
         result
             .Status
-            .ShouldBe(ResultStatus.Created);
+            .ShouldBe(ErrorType.Created);
 
         var categoryCreated = await context
             .Categories
@@ -71,7 +68,7 @@ public sealed class CreateCategoryHandlerTests
 
         result
             .Status
-            .ShouldBe(ResultStatus.Created);
+            .ShouldBe(ErrorType.Created);
 
         var categoryCreated = await context
             .Categories
@@ -110,15 +107,12 @@ public sealed class CreateCategoryHandlerTests
 
         // Assert
         result
-            .ShouldNotBeNull();
-
-        result
             .IsSuccess
             .ShouldBeFalse();
 
         result
             .Status
-            .ShouldBe(ResultStatus.Invalid);
+            .ShouldBe(ErrorType.Invalid);
 
         var categoryExists = await context
             .Categories
@@ -144,15 +138,12 @@ public sealed class CreateCategoryHandlerTests
 
         // Assert
         result
-            .ShouldNotBeNull();
-
-        result
             .IsSuccess
             .ShouldBeFalse();
 
         result
             .Status
-            .ShouldBe(ResultStatus.Invalid);
+            .ShouldBe(ErrorType.Invalid);
 
         var categoryExists = await context
             .Categories

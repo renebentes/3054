@@ -23,15 +23,12 @@ public class UpdateCategoryHandlerTests
 
         // Assert
         result
-            .ShouldNotBeNull();
-
-        result
             .IsSuccess
             .ShouldBeFalse();
 
         result
             .Status
-            .ShouldBe(ResultStatus.Invalid);
+            .ShouldBe(ErrorType.Invalid);
     }
 
     [Fact]
@@ -48,15 +45,12 @@ public class UpdateCategoryHandlerTests
 
         // Assert
         result
-            .ShouldNotBeNull();
-
-        result
             .IsSuccess
             .ShouldBeFalse();
 
         result
             .Status
-            .ShouldBe(ResultStatus.NotFound);
+            .ShouldBe(ErrorType.NotFound);
     }
 
     [Fact]
@@ -87,15 +81,13 @@ public class UpdateCategoryHandlerTests
         var result = await handler.HandleAsync(request, cancellationToken);
 
         // Assert
-        result.ShouldNotBeNull();
-
         result
             .IsSuccess
             .ShouldBeTrue();
 
         result
             .Status
-            .ShouldBe(ResultStatus.NoContent);
+            .ShouldBe(ErrorType.NoContent);
 
         var updatedCategory = await context.Categories
            .AsNoTracking()

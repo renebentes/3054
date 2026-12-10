@@ -1,5 +1,7 @@
+using Dima.Api.Common;
 using Dima.Core.Categories.CreateCategory;
 using FluentValidation;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Dima.Api.Categories.CreateCategory;
 
@@ -22,10 +24,7 @@ internal static class CreateCategoryEndpoint
             .MapPost("/", HandleAsync)
             .WithName("Categories: Create")
             .WithSummary("Create a new category.")
-            .WithDescription("Create a new category.")
-            .Produces<Result<long>>(StatusCodes.Status201Created)
-            .Produces<Error>(StatusCodes.Status400BadRequest)
-            .Produces<Error>(StatusCodes.Status500InternalServerError);
+            .WithDescription("Create a new category.");
 
         return endpoint;
     }
@@ -44,21 +43,14 @@ internal static class CreateCategoryEndpoint
     /// invalid.</description></item>
     /// <item><description><see cref="TypedResults.StatusCode"/> with a 500 status code
     /// for unexpected errors.</description></item> </list></returns>
-    /// <exception cref="NotImplementedException">Thrown if the result status is <see cref="ResultStatus.Ok"/> or <see cref="ResultStatus.Failure"/>, as these
+    /// <exception cref="NotImplementedException">Thrown if the result status is <see cref="ErrorType.Ok"/> or <see cref="ErrorType.Failure"/>, as these
     /// cases are not yet implemented.</exception>
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Results<Created<long>, ValidationProblem, ProblemHttpResult>> HandleAsync(
         ICreateCategoryHandler handler,
         CreateCategoryRequest request,
         CancellationToken cancellationToken = default)
     {
         var result = await handler.HandleAsync(request, cancellationToken);
-        return result.Status switch
-        {
-            ResultStatus.Created => TypedResults.Created($"/categories/{result.Value}"),
-            ResultStatus.Invalid => TypedResults.BadRequest(result.Errors),
-            ResultStatus.Ok => throw new NotImplementedException(),
-            ResultStatus.Failure => throw new NotImplementedException(),
-            _ => TypedResults.StatusCode(StatusCodes.Status500InternalServerError)
-        };
+        return result.ToCreatedResult(response => $"/v1/categories/{response}");
     }
 }
