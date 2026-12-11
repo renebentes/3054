@@ -450,11 +450,16 @@ dotnet_diagnostic.IDE1006.severity = warning
 # RCS1194: Implement exception constructors
 dotnet_diagnostic.RCS1194.severity = none
 
-# RR0048: sWrap arguments
+# RR0048: Wrap arguments
 roslynator_refactoring.wrap_call_chain.enabled = true:warning
 
 # RR0051: Wrap call chain
 roslynator_refactoring.wrap_arguments.enabled = true:warning
+
+# StyleCop Analyzers
+
+# SA1633: File header required
+dotnet_diagnostic.SA1633.severity = none
 
 [src/Dima.ServiceDefaults/Extensions.cs]
 dotnet_style_namespace_match_folder = false

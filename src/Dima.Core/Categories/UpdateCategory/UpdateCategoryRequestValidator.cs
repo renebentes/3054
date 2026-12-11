@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace Dima.Core.Categories.UpdateCategory;
 
