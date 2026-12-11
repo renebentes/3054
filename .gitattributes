@@ -1,0 +1,4 @@
+# Set default behavior to automatically normalize line endings.
+* text=auto eof=lf
+
+*.cs text=auto diff=csharp
